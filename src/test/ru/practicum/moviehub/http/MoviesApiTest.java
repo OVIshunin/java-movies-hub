@@ -112,7 +112,7 @@ public class MoviesApiTest {
 
         Movie createdMovie = new Gson().fromJson(
                 resp.body(),
-                Movie.class );
+                Movie.class);
 
         assertEquals("Interstellar", createdMovie.getTitle());
         assertEquals(2014, createdMovie.getYear());
