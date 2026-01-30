@@ -1,6 +1,7 @@
 package ru.practicum.moviehub.http;
 
 import org.junit.jupiter.api.*;
+import ru.practicum.moviehub.api.ErrorResponse;
 import ru.practicum.moviehub.store.MoviesStore;
 import ru.practicum.moviehub.model.Movie;
 
@@ -134,9 +135,10 @@ public class MoviesApiTest {
 
         assertEquals(422, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Unprocessable Entity\""));
-        assertTrue(resp.body().contains("название не должно быть пустым"));
-    }
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Unprocessable Entity", error.getError());
+        assertEquals(List.of("название не должно быть пустым"), error.getDetails());
+     }
 
     @Test
     void postMovie_longTitle() throws Exception {
@@ -154,7 +156,9 @@ public class MoviesApiTest {
 
         assertEquals(422, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("длина названия не должна превышать 100 символов"));
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Unprocessable Entity", error.getError());
+        assertEquals(List.of("длина названия не должна превышать 100 символов"), error.getDetails());
     }
 
     @Test
@@ -173,7 +177,11 @@ public class MoviesApiTest {
 
         assertEquals(422, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("год должен быть между 1888 и " + (Year.now().getValue() + 1)));
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Unprocessable Entity", error.getError());
+        assertEquals(List.of("год должен быть между 1888 и " + (Year.now().getValue() + 1)),
+                error.getDetails());
+
     }
 
     @Test
@@ -188,7 +196,9 @@ public class MoviesApiTest {
 
         assertEquals(415, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("Требуется Content-Type: application/json"));
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Unsupported Media Type", error.getError());
+        assertEquals(List.of("Требуется Content-Type: application/json"), error.getDetails());
     }
 
     @Test
@@ -203,7 +213,10 @@ public class MoviesApiTest {
 
         assertEquals(422, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("Неверный формат JSON"));
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Unprocessable Entity", error.getError());
+        assertEquals(List.of("Неверный формат JSON"), error.getDetails());
     }
 
     //GET /movies/{id}
@@ -247,11 +260,13 @@ public class MoviesApiTest {
 
         HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
-
         assertEquals(404, resp.statusCode());
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Not Found\""));
-        assertTrue(resp.body().contains("Фильм не найден"));
+        assertEquals("Not Found", error.getError());
+        assertEquals(List.of("Фильм не найден"), error.getDetails());
     }
 
     @Test
@@ -265,8 +280,12 @@ public class MoviesApiTest {
 
         assertEquals(400, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Bad Request\""));
-        assertTrue(resp.body().contains("Некорректный ID"));
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+
+        assertEquals("Bad Request", error.getError());
+        assertEquals(List.of("Некорректный ID"), error.getDetails());
+
     }
 
     //DELETE
@@ -308,9 +327,12 @@ public class MoviesApiTest {
 
         assertEquals(404, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Not Found\""));
-        assertTrue(resp.body().contains("Фильм не найден"));
-    }
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+
+        assertEquals("Not Found", error.getError());
+        assertEquals(List.of("Фильм не найден"), error.getDetails());
+     }
 
     @Test
     void deleteMovie_byInvalidIdFormat() throws Exception {
@@ -322,8 +344,12 @@ public class MoviesApiTest {
         HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         assertEquals(400, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Bad Request\""));
-        assertTrue(resp.body().contains("Некорректный ID"));
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+
+        assertEquals("Bad Request", error.getError());
+        assertEquals(List.of("Некорректный ID"), error.getDetails());
+
     }
 
     //GET /movies?year
@@ -374,8 +400,12 @@ public class MoviesApiTest {
 
         assertEquals(400, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Bad Request\""));
-        assertTrue(resp.body().contains("Некорректный параметр запроса — 'year'"));
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+
+        assertEquals("Bad Request", error.getError());
+        assertEquals(List.of("Некорректный параметр запроса — 'year'"), error.getDetails());
+
     }
 
     //Общие проверки
@@ -391,7 +421,9 @@ public class MoviesApiTest {
 
         assertEquals(405, resp.statusCode());
         assertContentTypeJsonUtf8(resp);
-        assertTrue(resp.body().contains("\"error\":\"Method Not Allowed\""));
+
+        ErrorResponse error = new Gson().fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Method Not Allowed", error.getError());
     }
 
     // Вспомогательный метод для проверки Content-Type

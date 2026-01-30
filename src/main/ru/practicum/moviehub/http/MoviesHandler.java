@@ -8,9 +8,7 @@ import ru.practicum.moviehub.store.MoviesStore;
 
 import java.io.IOException;
 import java.time.Year;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 public class MoviesHandler extends BaseHttpHandler {
     private final MoviesStore store;
@@ -41,9 +39,12 @@ public class MoviesHandler extends BaseHttpHandler {
 
     private void handleGet(HttpExchange ex, String path, String query) throws IOException {
         if (path.equals("/movies")) {
-            if (query != null && query.startsWith("year=")) {
+            //вызовем метод для обработки параметров запроса
+            Map<String, String> queryParams = parseQuery(query);
+            //проверяем наличие параметра - признак фильтрации по году
+            if (queryParams.containsKey("year")) {
                 try {
-                    int year = Integer.parseInt(query.substring(5));
+                    int year = Integer.parseInt(queryParams.get("year"));
                     List<Movie> movies = store.findByYear(year);
                     sendJson(ex, 200, movies);
                 } catch (NumberFormatException e) {
@@ -53,20 +54,20 @@ public class MoviesHandler extends BaseHttpHandler {
                 List<Movie> movies = store.getAll();
                 sendJson(ex, 200, movies);
             }
-        } else if (path.matches("/movies/.+")) {
-            try {
-                long id = Long.parseLong(path.substring(8));
-                Optional<Movie> movie = store.getById(id);
-                if (movie.isPresent()) {
-                    sendJson(ex, 200, movie.get());
-                } else {
-                    sendError(ex, new ErrorResponse(404, "Not Found", List.of("Фильм не найден")));
-                }
-            } catch (NumberFormatException e) {
-                sendError(ex, new ErrorResponse(400, "Bad Request", List.of("Некорректный ID")));
-            }
         } else {
-            sendError(ex, new ErrorResponse(404, "Not Found", List.of("Путь не найден")));
+            //реализован отдельный метод для извлечения ID
+            Optional<Long> idOpt = extractId(ex, path);
+            if (!idOpt.isPresent()) {
+                return;
+            }
+
+            long id = idOpt.get();
+            Optional<Movie> movie = store.getById(id);
+            if (movie.isPresent()) {
+                sendJson(ex, 200, movie.get());
+            } else {
+                sendError(ex, new ErrorResponse(404, "Not Found", List.of("Фильм не найден")));
+            }
         }
     }
 
@@ -102,21 +103,50 @@ public class MoviesHandler extends BaseHttpHandler {
     }
 
     private void handleDelete(HttpExchange ex, String path) throws IOException {
-        if (!path.matches("/movies/.+")) {
-            sendError(ex, new ErrorResponse(404, "Not Found", List.of("Путь не найден")));
+        //реализован отдельный метод для извлечения ID
+        Optional<Long> idOpt = extractId(ex, path);
+
+        // Если ID нет, или это не число, или вообще не верный путь
+        // для DELETE метода - выходим (ошибку отправили в extractId)
+        if (!idOpt.isPresent()) {
             return;
         }
 
+        //тут уже обработка только в зависимости от того, найден ли фильм по ID
+        long id = idOpt.get();
+        if (store.remove(id)) {
+            ex.sendResponseHeaders(204, -1); // No Content
+            ex.close();
+        } else {
+            sendError(ex, new ErrorResponse(404, "Not Found", List.of("Фильм не найден")));
+        }
+    }
+
+    private Optional<Long> extractId(HttpExchange ex, String path) throws IOException {
+        final String PREFIX = "/movies/";
+
+        //Явно проверяем префикс /movies/
+        if (!path.startsWith(PREFIX)) {
+            sendError(ex, new ErrorResponse(404, "Not Found", List.of("Путь не найден")));
+            return Optional.empty();
+        }
+
+        // Получаем часть после /movies/
+        String idPart = path.substring(PREFIX.length());
+
+        // Если после /movies/ ничего нет
+        if (idPart.isEmpty()) {
+            sendError(ex, new ErrorResponse(404, "Not Found", List.of("Путь не найден")));
+            return Optional.empty();
+        }
+
+        // Пытаемся преобразовать в число
         try {
-            long id = Long.parseLong(path.substring(8));
-            if (store.remove(id)) {
-                ex.sendResponseHeaders(204, -1); // No Content
-                ex.close();
-            } else {
-                sendError(ex, new ErrorResponse(404, "Not Found", List.of("Фильм не найден")));
-            }
+            long id = Long.parseLong(idPart);
+            return Optional.of(id);
         } catch (NumberFormatException e) {
             sendError(ex, new ErrorResponse(400, "Bad Request", List.of("Некорректный ID")));
+            return Optional.empty();
         }
     }
 
@@ -135,6 +165,31 @@ public class MoviesHandler extends BaseHttpHandler {
         }
 
         return errors;
+    }
+
+    //Вспомогательный метод, который разбивает строку параметров сначала на массив,
+    //а затем на пары ключ-значение(если пары есть) - оттуда уже будем брать значение для года
+    private Map<String, String> parseQuery(String query) {
+        Map<String, String> params = new HashMap<>();
+        if (query == null || query.isEmpty()) {
+            return params;
+        }
+
+        String[] pairs = query.split("&");
+        for (String pair : pairs) {
+            if (pair.isEmpty()) continue;
+
+            int eqIdx = pair.indexOf('=');
+            if (eqIdx == -1) {
+                // Если не-парный параметр, не ключ-значение
+                params.put(pair, "");
+            } else {
+                String key = pair.substring(0, eqIdx);
+                String value = pair.substring(eqIdx + 1);
+                params.put(key, value);
+            }
+        }
+        return params;
     }
 
 }

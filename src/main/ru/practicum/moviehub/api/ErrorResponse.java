@@ -45,4 +45,13 @@ public class ErrorResponse {
             os.write(jsonBytes);
         }
     }
+
+    public List<String> getDetails() {
+        return details;
+    }
+
+    public String getError() {
+        return error;
+    }
+
 }
